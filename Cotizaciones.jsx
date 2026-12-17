@@ -5,6 +5,10 @@ import { bsPdf, generarPdf } from './cotizacionPdf'
 import { fdate, hoyISO } from './lib'
 import { supabase } from './supabase'
 import { aBase64, correo, whatsapp } from './crmLib'
+import { cotizarSpot, SPOT, usd } from './spot'
+import { generarPdfSpot } from './cotizacionSpotPdf'
+import traceFoto from './spot-trace.png'
+import { PRODUCTOS } from './productos'
 
 // N.º único: fecha, hora y las iniciales del vendedor (dos vendedores no chocan en el mismo minuto)
 const nuevoNumero = (nombre = '') => {
@@ -25,7 +29,7 @@ const telWhatsapp = (t) => {
 }
 const esMovil = () => window.matchMedia?.('(pointer: coarse)').matches && !!navigator.canShare
 
-const VACIO = { cliente: '', atencion: '', telefono: '', email: '', tipo: 'personal', unidades: 1, conRoaming: 0, accesorios: {}, bonificar: false, notas: '', presentacion: true }
+const VACIO = { cliente: '', atencion: '', telefono: '', email: '', tipo: 'personal', unidades: 1, conRoaming: 0, accesorios: {}, bonificar: false, notas: '', presentacion: true, tc: '' }
 
 export default function Cotizaciones() {
   const { perfil, cotAbrir, setCotAbrir, configCot } = useApp()
@@ -33,6 +37,9 @@ export default function Cotizaciones() {
   const soloLectura = abierta?.estado === 'Vendida'
   // Una cotización vendida conserva los precios con que se vendió; las demás usan la configuración vigente
   const cfg = useMemo(() => (soloLectura && abierta?.datos?.config ? normalizarConfig(abierta.datos.config) : configCot), [soloLectura, abierta, configCot])
+  const [producto, setProducto] = useState(() => abierta?.producto || cotAbrir?.producto || null)
+  const esSpot = producto === 'spot'
+  const [tcInfo, setTcInfo] = useState(null) // tipo de cambio del BCB: { valor, vigencia } o { error }
   const [clienteId, setClienteId] = useState(() => abierta?.cliente_id || cotAbrir?.cliente_id || null)
   const [correoDirecto, setCorreoDirecto] = useState(null) // correo conectado del vendedor (envío automático con el PDF)
   const [waDirecto, setWaDirecto] = useState(null) // número de WhatsApp conectado del vendedor (envío automático con el PDF)
@@ -53,7 +60,19 @@ export default function Cotizaciones() {
   const timer = useRef(null)
   const ultimo = useRef({ clave: '', bytes: null })
 
-  const cot = useMemo(() => cotizar(f, cfg), [f, cfg])
+  const cot = useMemo(() => (esSpot ? cotizarSpot(f, cfg.spot, cfg.contratoMeses) : cotizar(f, cfg)), [esSpot, f, cfg])
+  // SPOT: tipo de cambio oficial del día (BCB); una cotización guardada conserva el suyo
+  useEffect(() => {
+    if (!esSpot || soloLectura) return
+    let vivo = true
+    supabase.functions.invoke('tipo-cambio', { body: {} }).then(({ data, error }) => {
+      if (!vivo) return
+      if (error || !data?.valor) { setTcInfo({ error: true }); return }
+      setTcInfo(data)
+      setF((s) => (s.tc === '' || s.tc == null ? { ...s, tc: data.valor } : s))
+    })
+    return () => { vivo = false }
+  }, [esSpot, soloLectura])
   useEffect(() => {
     supabase.from('wa_numeros').select('numero').eq('vendedor_id', perfil.id).eq('activo', true).limit(1)
       .then(({ data }) => setWaDirecto(data?.[0]?.numero || null))
@@ -65,30 +84,34 @@ export default function Cotizaciones() {
 
   const datos = () => ({
     cot, numero, fecha, validoHasta: masDias(fecha, cfg.validezDias),
+    vigenciaTc: tcInfo?.valor && Number(f.tc) === tcInfo.valor ? tcInfo.vigencia : '',
     cliente: f.cliente.trim() || '[Nombre del cliente]', atencion: f.atencion.trim(), notas: f.notas, presentacion: f.presentacion,
     vendedor: { nombre: perfil.nombre, telefono: miTel.trim(), email: perfil.email },
   })
-  const archivo = () => `${f.presentacion ? 'Propuesta' : 'Cotizacion'} DISATEL - ${(f.cliente.trim() || 'cliente').replace(/[\\/:*?"<>|]/g, '')}.pdf`
+  const archivo = () => `${f.presentacion ? 'Propuesta' : 'Cotizacion'} ${esSpot ? 'SPOT ' : ''}DISATEL - ${(f.cliente.trim() || 'cliente').replace(/[\\/:*?"<>|]/g, '')}.pdf`
 
-  const claveActual = JSON.stringify([f, miTel, numero, fecha, cfg])
+  const claveActual = JSON.stringify([producto, f, miTel, numero, fecha, cfg, tcInfo])
+  const generar = (d) => (esSpot ? generarPdfSpot(d) : generarPdf(d))
 
   // Vista previa del PDF (se regenera al cambiar los datos)
   useEffect(() => {
     clearTimeout(timer.current)
+    if (!producto) return
     timer.current = setTimeout(async () => {
       try {
-        const bytes = await generarPdf(datos())
+        const bytes = await generar(datos())
         ultimo.current = { clave: claveActual, bytes }
         const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }))
         setPdfUrl((ant) => { if (ant) URL.revokeObjectURL(ant); return url })
       } catch (e) { setErr('No se pudo generar la vista previa: ' + e.message) }
     }, 350)
     return () => clearTimeout(timer.current)
-  }, [f, miTel, numero, fecha, cfg]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [producto, f, miTel, numero, fecha, cfg, tcInfo]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function validar() {
     if (!f.cliente.trim()) return 'Escribe el nombre del cliente o la empresa.'
-    if (cot.unidades < 1) return 'La cantidad de vehículos debe ser al menos 1.'
+    if (cot.unidades < 1) return esSpot ? 'La cantidad de equipos debe ser al menos 1.' : 'La cantidad de vehículos debe ser al menos 1.'
+    if (esSpot && !(Number(f.tc) > 0)) return 'Escribe el tipo de cambio del día (Bs por dólar).'
     return ''
   }
 
@@ -98,8 +121,10 @@ export default function Cotizaciones() {
     const { data, error } = await supabase.from('cotizaciones').upsert({
       numero, vendedor_id: abierta?.vendedor_id || perfil.id, fecha, ...(clienteId ? { cliente_id: clienteId } : {}),
       cliente: f.cliente.trim(), atencion: f.atencion.trim() || null, telefono: f.telefono.trim() || null, email: f.email.trim() || null,
-      tipo: f.tipo, unidades: cot.unidades, con_roaming: cot.conRoaming, datos: { ...f, config: cfg },
-      total_inicial: cot.totalInicial, total_mensual: cot.totalMensual, enviada_por: canal,
+      tipo: f.tipo, unidades: cot.unidades, con_roaming: esSpot ? 0 : cot.conRoaming, datos: { ...f, config: cfg },
+      producto: esSpot ? 'spot' : 'locaid', moneda: esSpot ? 'USD' : 'BOB', tipo_cambio: esSpot ? cot.tc : null,
+      // SPOT: inicial = equipos + primer año (US$); "mensual" guarda la renovación anual (US$)
+      total_inicial: esSpot ? cot.primerPagoUsd : cot.totalInicial, total_mensual: esSpot ? cot.anualUsd : cot.totalMensual, enviada_por: canal,
     }, { onConflict: 'numero' }).select('id, cliente_id').single()
     if (error) throw new globalThis.Error('No se pudo guardar la cotización: ' + error.message)
     if (data?.cliente_id) setClienteId(data.cliente_id)
@@ -108,7 +133,7 @@ export default function Cotizaciones() {
 
   async function armarArchivo() {
     // Se reutiliza el PDF ya generado para que el menú de compartir del celular abra sin demora
-    const bytes = ultimo.current.clave === claveActual ? ultimo.current.bytes : await generarPdf(datos())
+    const bytes = ultimo.current.clave === claveActual ? ultimo.current.bytes : await generar(datos())
     return new File([bytes], archivo(), { type: 'application/pdf' })
   }
   function descargar(file) {
@@ -129,10 +154,11 @@ export default function Cotizaciones() {
       const file = await armarArchivo()
       const saludo = f.atencion.trim() || f.cliente.trim()
       const doc = f.presentacion ? 'nuestra propuesta con la cotización' : 'la cotización'
-      const veh = `${cot.unidades} ${cot.unidades === 1 ? 'vehículo' : 'vehículos'}`
-      const texto = `Hola ${saludo}, le saluda ${perfil.nombre} de DISATEL. Le envío ${doc} N.º ${numero} de rastreo GPS para ${veh}. Quedo atento a cualquier consulta.`
-      const asunto = `${f.presentacion ? 'Propuesta' : 'Cotización'} DISATEL N.º ${numero} - ${f.cliente.trim()}`
-      const cuerpo = `Estimado(a) ${saludo}:\n\nAdjunto ${doc} N.º ${numero} de nuestro servicio de rastreo GPS y monitoreo para ${veh}.\n\nQuedo atento a cualquier consulta.\n\nSaludos cordiales,\n${perfil.nombre}\nDISATEL Bolivia${miTel.trim() ? '\n' + miTel.trim() : ''}`
+      const veh = esSpot ? `${cot.unidades} ${cot.unidades === 1 ? 'equipo SPOT Trace' : 'equipos SPOT Trace'}` : `${cot.unidades} ${cot.unidades === 1 ? 'vehículo' : 'vehículos'}`
+      const servicio = esSpot ? 'monitoreo satelital' : 'rastreo GPS'
+      const texto = `Hola ${saludo}, le saluda ${perfil.nombre} de DISATEL. Le envío ${doc} N.º ${numero} de ${servicio} para ${veh}. Quedo atento a cualquier consulta.`
+      const asunto = `${f.presentacion ? 'Propuesta' : 'Cotización'} DISATEL${esSpot ? ' SPOT' : ''} N.º ${numero} - ${f.cliente.trim()}`
+      const cuerpo = `Estimado(a) ${saludo}:\n\nAdjunto ${doc} N.º ${numero} de nuestro servicio de ${esSpot ? 'monitoreo satelital SPOT' : 'rastreo GPS y monitoreo'} para ${veh}.\n\nQuedo atento a cualquier consulta.\n\nSaludos cordiales,\n${perfil.nombre}\nDISATEL Bolivia${miTel.trim() ? '\n' + miTel.trim() : ''}`
 
       // Se registra una sola vez aunque se envíe por los dos canales
       const etiqueta = { email: 'correo', ambos: 'whatsapp y correo' }[canalPedido] || canalPedido
@@ -207,14 +233,41 @@ export default function Cotizaciones() {
   }
 
   function nueva() {
-    setCotAbrir?.(null); setClienteId(null)
+    setCotAbrir?.(null); setClienteId(null); setProducto(null); setPdfUrl(''); setGuia(null); setFalta('')
     setF(VACIO); setNumero(nuevoNumero(perfil.nombre)); setFecha(hoyISO()); setErr(''); setAviso('')
+  }
+
+  if (!producto) {
+    return (
+      <>
+        <Cabecera titulo="Nueva cotización" sub="Elige qué producto vas a cotizar" />
+        <div className="productos">
+          {PRODUCTOS.map((p) => (
+            <button key={p.id} className="producto" onClick={() => setProducto(p.id)}>
+              <span className="pr-icono" aria-hidden="true">
+                {p.id === 'spot'
+                  ? <img src={traceFoto} alt="" />
+                  : <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.6" /></svg>}
+              </span>
+              <b>{p.nombre}</b>
+              <span>{p.texto}</span>
+              <small>{p.precio}</small>
+            </button>
+          ))}
+          <div className="producto proximo" aria-disabled="true">
+            <b>Más productos</b>
+            <span>Aquí se irán sumando los nuevos productos que cotice DISATEL.</span>
+          </div>
+        </div>
+      </>
+    )
   }
 
   return (
     <>
-      <Cabecera titulo={abierta ? `Cotización ${abierta.cliente}` : 'Nueva cotización'}
+      <Cabecera titulo={abierta ? `Cotización ${abierta.cliente}` : `Nueva cotización · ${esSpot ? 'Monitoreo Satelital SPOT' : 'Rastreo GPS LOC-AID'}`}
         sub={abierta ? `N.º ${numero} · creada el ${fdate(fecha)} · ${abierta.estado}` : `N.º ${numero} · arma la propuesta en PDF con los precios vigentes de DISATEL`}>
+        {!abierta && <button className="btn" onClick={() => setProducto(null)}>Cambiar producto</button>}
         <button className="btn" onClick={nueva}>Nueva cotización</button>
       </Cabecera>
       {soloLectura && <div className="nota" style={{ marginBottom: 16 }}>Esta cotización ya se vendió y pasó a Comisiones. Puedes volver a descargarla o enviarla, pero no modificarla.</div>}
@@ -237,45 +290,71 @@ export default function Cotizaciones() {
                 <input type="email" value={f.email} onChange={set('email')} />
               </Campo>
 
-              <h3>Servicio</h3>
-              <Campo label="Tipo de cliente" full>
-                <div className="segmento">
-                  {Object.entries(cfg.planes).map(([k, p]) => (
-                    <button key={k} type="button" className={f.tipo === k ? 'on' : ''} onClick={() => setF((s) => ({ ...s, tipo: k }))}>{p.nombre}</button>
+              {esSpot ? <>
+                <h3>Monitoreo satelital SPOT</h3>
+                <div className="full spot-ficha">
+                  <img src={traceFoto} alt="Equipo SPOT Trace" />
+                  <div>
+                    <b>{SPOT.nombre}</b>
+                    <span>{SPOT.lema}. Equipo {usd(cfg.spot.equipoUsd)} (venta) · servicio {usd(cfg.spot.servicioAnualUsd)} al año por equipo, pago adelantado.</span>
+                  </div>
+                </div>
+                <Campo label="Tipo de cliente" full>
+                  <div className="segmento">
+                    {Object.entries(cfg.planes).map(([k, p]) => (
+                      <button key={k} type="button" className={f.tipo === k ? 'on' : ''} onClick={() => setF((s) => ({ ...s, tipo: k }))}>{p.nombre}</button>
+                    ))}
+                  </div>
+                </Campo>
+                <Campo label="Cantidad de equipos *">
+                  <input type="number" min="1" value={f.unidades} onChange={set('unidades')} />
+                </Campo>
+                <Campo label="Tipo de cambio (Bs por US$) *"
+                  ayuda={tcInfo?.valor ? `Oficial BCB: Bs ${String(tcInfo.valor).replace('.', ',')} · ${tcInfo.vigencia}` : tcInfo?.error ? 'No se pudo leer el BCB: escríbelo a mano' : soloLectura ? 'El de la fecha de la cotización' : 'Leyendo el tipo de cambio del BCB…'}>
+                  <input type="number" min="0" step="0.01" value={f.tc} onChange={set('tc')} />
+                </Campo>
+              </> : <>
+                <h3>Servicio</h3>
+                <Campo label="Tipo de cliente" full>
+                  <div className="segmento">
+                    {Object.entries(cfg.planes).map(([k, p]) => (
+                      <button key={k} type="button" className={f.tipo === k ? 'on' : ''} onClick={() => setF((s) => ({ ...s, tipo: k }))}>{p.nombre}</button>
+                    ))}
+                  </div>
+                </Campo>
+                <Campo label="Cantidad de vehículos *">
+                  <input type="number" min="1" value={f.unidades} onChange={set('unidades')} />
+                </Campo>
+                <Campo label="De esos, ¿cuántos con roaming?" ayuda="Para vehículos que salen del país">
+                  <input type="number" min="0" max={cot.unidades} value={f.conRoaming} onChange={set('conRoaming')} />
+                </Campo>
+                <div className="full nota">
+                  Tarifa aplicada: <b>{cot.plan.nombre} · {cot.tramo.nombre}</b> — monitoreo {bsPdf(cot.tramo.mes)}/mes
+                  {cot.plan.equipo === 'venta' ? `, equipo ${bsPdf(cot.tramo.equipo)} (venta)` : ', equipo en comodato'}.
+                </div>
+
+                <h3>Accesorios</h3>
+                <div className="full acc">
+                  {cfg.accesorios.map((a) => (
+                    <label key={a.id}>
+                      <span>{a.nombre}<small>{bsPdf(a.precio)} c/u</small></span>
+                      <input type="number" min="0" value={f.accesorios[a.id] || ''} placeholder="0" onChange={(e) => setAcc(a.id, e.target.value)} />
+                    </label>
                   ))}
                 </div>
-              </Campo>
-              <Campo label="Cantidad de vehículos *">
-                <input type="number" min="1" value={f.unidades} onChange={set('unidades')} />
-              </Campo>
-              <Campo label="De esos, ¿cuántos con roaming?" ayuda="Para vehículos que salen del país">
-                <input type="number" min="0" max={cot.unidades} value={f.conRoaming} onChange={set('conRoaming')} />
-              </Campo>
-              <div className="full nota">
-                Tarifa aplicada: <b>{cot.plan.nombre} · {cot.tramo.nombre}</b> — monitoreo {bsPdf(cot.tramo.mes)}/mes
-                {cot.plan.equipo === 'venta' ? `, equipo ${bsPdf(cot.tramo.equipo)} (venta)` : ', equipo en comodato'}.
-              </div>
-
-              <h3>Accesorios</h3>
-              <div className="full acc">
-                {cfg.accesorios.map((a) => (
-                  <label key={a.id}>
-                    <span>{a.nombre}<small>{bsPdf(a.precio)} c/u</small></span>
-                    <input type="number" min="0" value={f.accesorios[a.id] || ''} placeholder="0" onChange={(e) => setAcc(a.id, e.target.value)} />
+                {cot.puedeBonificar && (
+                  <label className="check full">
+                    <input type="checkbox" checked={f.bonificar} onChange={set('bonificar')} />
+                    Bonificar accesorios (más de {cfg.umbralBonificar} unidades)
                   </label>
-                ))}
-              </div>
-              {cot.puedeBonificar && (
-                <label className="check full">
-                  <input type="checkbox" checked={f.bonificar} onChange={set('bonificar')} />
-                  Bonificar accesorios (más de {cfg.umbralBonificar} unidades)
-                </label>
-              )}
+                )}
+
+              </>}
 
               <h3>Documento</h3>
               <label className="check full">
                 <input type="checkbox" checked={f.presentacion} onChange={set('presentacion')} />
-                Incluir la presentación de DISATEL antes de la cotización (quiénes somos, clientes, problemas que resolvemos y garantía de respuesta)
+                {esSpot ? 'Incluir portada y presentación de DISATEL (quiénes somos, clientes y garantía de respuesta). La ficha del SPOT Trace va siempre.' : 'Incluir la presentación de DISATEL antes de la cotización (quiénes somos, clientes, problemas que resolvemos y garantía de respuesta)'}
               </label>
 
               <h3>Tus datos y notas</h3>
@@ -291,15 +370,25 @@ export default function Cotizaciones() {
 
         <div className="cot-lado">
           <div className="card cot-resumen">
-            <div className="ch"><h2>Resumen</h2><span>{cot.unidades} {cot.unidades === 1 ? 'vehículo' : 'vehículos'}</span></div>
+            <div className="ch"><h2>Resumen</h2><span>{cot.unidades} {esSpot ? (cot.unidades === 1 ? 'equipo' : 'equipos') : (cot.unidades === 1 ? 'vehículo' : 'vehículos')}</span></div>
             <div className="cb">
-              <div className="resumen-liq num">
-                <div className="f"><span>Inversión inicial</span><span>{bsPdf(cot.totalInicial)}</span></div>
-                <div className="f total"><span>Servicio mensual</span><span>{bsPdf(cot.totalMensual)}</span></div>
-                {cot.formasPago.slice(1).map((p) => (
-                  <div key={p.nombre} className="f ingreso"><span>{p.nombre} ({Math.round(p.desc * 100)}% desc.)</span><span>{bsPdf(p.total)}</span></div>
-                ))}
-              </div>
+              {esSpot ? (
+                <div className="resumen-liq num">
+                  <div className="f"><span>Equipos SPOT Trace</span><span>{usd(cot.totalEquiposUsd)}</span></div>
+                  <div className="f"><span>Servicio anual</span><span>{usd(cot.anualUsd)}</span></div>
+                  <div className="f total"><span>Primer pago</span><span>{usd(cot.primerPagoUsd)}</span></div>
+                  <div className="f ingreso"><span>En bolivianos (TC {String(cot.tc).replace('.', ',')})</span><span>{bsPdf(cot.primerPagoBs)}</span></div>
+                  <div className="f ingreso"><span>Renovación anual</span><span>{usd(cot.anualUsd)} · {bsPdf(cot.anualBs)}</span></div>
+                </div>
+              ) : (
+                <div className="resumen-liq num">
+                  <div className="f"><span>Inversión inicial</span><span>{bsPdf(cot.totalInicial)}</span></div>
+                  <div className="f total"><span>Servicio mensual</span><span>{bsPdf(cot.totalMensual)}</span></div>
+                  {cot.formasPago.slice(1).map((p) => (
+                    <div key={p.nombre} className="f ingreso"><span>{p.nombre} ({Math.round(p.desc * 100)}% desc.)</span><span>{bsPdf(p.total)}</span></div>
+                  ))}
+                </div>
+              )}
               <Error msg={err} />
               {aviso && <div className="ok">{aviso}</div>}
               {guia && <GuiaAdjuntar guia={guia} onDescargar={() => descargar(guia.file)} onCerrar={() => setGuia(null)} />}

@@ -497,3 +497,24 @@ button.crm-etq b { font-weight: 700; opacity: .8; }
 .sa-chat { max-height: 460px; overflow-y: auto; }
 .sa-form { display: grid; grid-template-columns: 1fr 1fr auto auto; gap: 8px; margin-top: 12px; }
 @media (max-width: 860px) { .sa-form { grid-template-columns: 1fr 1fr; } .sa-form input { grid-column: 1 / -1; } }
+
+/* ---------- Elegir producto a cotizar */
+.productos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; max-width: 1080px; }
+.producto { all: unset; box-sizing: border-box; cursor: pointer; background: var(--blanco); border: 1px solid var(--linea); border-radius: 14px;
+  box-shadow: var(--sombra); padding: 26px 24px 24px; display: flex; flex-direction: column; gap: 8px; border-top: 4px solid var(--rojo);
+  transition: transform .15s ease, box-shadow .15s ease; }
+.producto:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(31, 35, 38, .1); }
+.producto:focus-visible { outline: 2px solid var(--rojo); outline-offset: 3px; }
+.producto .pr-icono { width: 64px; height: 64px; border-radius: 12px; background: var(--rojo-suave); color: var(--rojo); display: grid; place-items: center; margin-bottom: 6px; overflow: hidden; }
+.producto .pr-icono img { width: 46px; height: auto; }
+.producto b { font-size: 18px; font-weight: 800; color: var(--tinta); }
+.producto span { color: var(--gris); font-size: 13.5px; line-height: 1.5; }
+.producto small { margin-top: auto; padding-top: 8px; font-size: 12px; font-weight: 700; color: var(--rojo); text-transform: uppercase; letter-spacing: .05em; }
+.producto.proximo { cursor: default; border-top-color: var(--linea); background: transparent; box-shadow: none; border-style: dashed; }
+.producto.proximo:hover { transform: none; box-shadow: none; }
+.spot-ficha { display: flex; gap: 14px; align-items: center; background: var(--fondo); border-radius: 10px; padding: 12px 14px; }
+.spot-ficha img { width: 54px; height: auto; flex: none; }
+.spot-ficha b { display: block; font-size: 14px; margin-bottom: 2px; }
+.spot-ficha span { font-size: 12.5px; color: var(--grafito); line-height: 1.45; }
+@media (prefers-reduced-motion: reduce) { .producto { transition: none; } .producto:hover { transform: none; } }
+@media (max-width: 900px) { .productos { grid-template-columns: minmax(0, 1fr); } }

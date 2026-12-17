@@ -97,3 +97,10 @@ drop policy if exists cfgc_upd on public.config_cotizaciones;
 create policy cfgc_sel on public.config_cotizaciones for select to authenticated using (true);
 create policy cfgc_ins on public.config_cotizaciones for insert to authenticated with check (public.is_admin());
 create policy cfgc_upd on public.config_cotizaciones for update to authenticated using (public.is_admin()) with check (public.is_admin());
+
+-- Productos: LOC-AID (rastreo GPS, en Bs) y SPOT (monitoreo satelital, en US$)
+alter table public.cotizaciones add column if not exists producto text not null default 'locaid';
+alter table public.cotizaciones drop constraint if exists cotizaciones_producto_check;
+alter table public.cotizaciones add constraint cotizaciones_producto_check check (producto in ('locaid', 'spot'));
+alter table public.cotizaciones add column if not exists moneda text not null default 'BOB';
+alter table public.cotizaciones add column if not exists tipo_cambio numeric;

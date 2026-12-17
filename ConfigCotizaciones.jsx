@@ -18,6 +18,7 @@ const aForm = (c) => ({
     tramos: p.tramos.map((t) => ({ ...t, descSemestral: pctA(t.descSemestral), descAnual: pctA(t.descAnual) })),
   }])),
   accesorios: c.accesorios.map((a) => ({ ...a })),
+  spot: { ...c.spot, condicionesTexto: c.spot.condiciones.join('\n') },
 })
 const deForm = (f) => normalizarConfig({
   ...f,
@@ -26,6 +27,7 @@ const deForm = (f) => normalizarConfig({
     condiciones: String(p.condicionesTexto || '').split('\n').map((x) => x.trim()).filter(Boolean),
     tramos: p.tramos.map((t) => ({ ...t, descSemestral: Number(t.descSemestral) / 100, descAnual: Number(t.descAnual) / 100 })),
   }])),
+  spot: { ...f.spot, condiciones: String(f.spot.condicionesTexto || '').split('\n').map((x) => x.trim()).filter(Boolean) },
 })
 
 export default function ConfigCotizaciones() {
@@ -36,6 +38,7 @@ export default function ConfigCotizaciones() {
   const [guardando, setGuardando] = useState(false)
 
   const setGen = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }))
+  const setSpot = (k) => (e) => setF((x) => ({ ...x, spot: { ...x.spot, [k]: e.target.value } }))
   const setPlan = (pk, k, v) => setF((x) => ({ ...x, planes: { ...x.planes, [pk]: { ...x.planes[pk], [k]: v } } }))
   const setTramo = (pk, i, k, v) => setF((x) => {
     const p = x.planes[pk]
@@ -54,6 +57,7 @@ export default function ConfigCotizaciones() {
       if (Number(p.limite) < 1) return setErr(`El primer tramo de ${p.nombre} debe ser de al menos 1 vehículo.`)
     }
     if (f.accesorios.some((a) => String(a.nombre).trim() && (a.precio === '' || Number(a.precio) < 0))) return setErr('Cada accesorio necesita un precio.')
+    if (['equipoUsd', 'servicioAnualUsd'].some((k) => f.spot[k] === '' || Number(f.spot[k]) < 0)) return setErr('Revisa los precios de SPOT: hay un valor vacío o negativo.')
     setGuardando(true)
     const datos = deForm(f)
     const { error } = await supabase.from('config_cotizaciones').upsert({ id: 1, datos })
@@ -138,6 +142,20 @@ export default function ConfigCotizaciones() {
               <input type="number" min="0" value={f.umbralBonificar} onChange={setGen('umbralBonificar')} />
             </Campo>
           </div>
+        </div>
+      </div>
+
+      <div className="card" style={{ marginTop: 18 }}>
+        <div className="ch"><h2>Monitoreo Satelital SPOT</h2><span>Precios en dólares · equipo SPOT Trace</span></div>
+        <div className="cb form">
+          <Campo label="Equipo SPOT Trace (venta, pago único)"><span className="cfg-celda"><input type="number" min="0" value={f.spot.equipoUsd} onChange={setSpot('equipoUsd')} /><small>US$</small></span></Campo>
+          <Campo label="Servicio anual por equipo (pago adelantado)"><span className="cfg-celda"><input type="number" min="0" value={f.spot.servicioAnualUsd} onChange={setSpot('servicioAnualUsd')} /><small>US$</small></span></Campo>
+          <Campo label="Tipo de cambio de respaldo (Bs por US$)" ayuda="La cotización toma sola el tipo de cambio oficial del BCB del día; este valor se usa solo si no se puede leer.">
+            <span className="cfg-celda"><input type="number" min="0" step="0.01" value={f.spot.tipoCambio} onChange={setSpot('tipoCambio')} /><small>Bs</small></span>
+          </Campo>
+          <Campo label="Condiciones que salen en el PDF (una por línea)" ayuda="Además se agrega solo el contrato mínimo." full>
+            <textarea rows="4" value={f.spot.condicionesTexto} onChange={setSpot('condicionesTexto')} />
+          </Campo>
         </div>
       </div>
 

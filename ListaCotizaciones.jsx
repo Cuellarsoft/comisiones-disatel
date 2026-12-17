@@ -3,6 +3,7 @@ import { supabase } from './supabase'
 import { Cabecera, Cargando, Campo, Error, Kpi, Modal, useApp } from './ui'
 import { bs, bs0, fdate, hoyISO, mesLabel, ultimosMeses } from './lib'
 import { cotizar } from './tarifas'
+import { usd } from './spot'
 
 const CHIP = { Enviada: 'azul', Vendida: 'verde', Perdida: 'gris' }
 
@@ -14,6 +15,7 @@ export default function ListaCotizaciones() {
   const [estado, setEstado] = useState('todas')
   const [vend, setVend] = useState('todos')
   const [mes, setMes] = useState('todos')
+  const [prod, setProd] = useState('todos')
   const [vender, setVender] = useState(null)
   const [borrar, setBorrar] = useState(null)
   const [err, setErr] = useState('')
@@ -36,19 +38,29 @@ export default function ListaCotizaciones() {
       (estado === 'todas' || c.estado === estado) &&
       (vend === 'todos' || c.vendedor_id === vend) &&
       (mes === 'todos' || String(c.fecha).startsWith(mes)) &&
+      (prod === 'todos' || (c.producto || 'locaid') === prod) &&
       (!t || [c.cliente, c.atencion, c.numero].some((x) => String(x || '').toLowerCase().includes(t))))
-  }, [d, q, estado, vend, mes])
+  }, [d, q, estado, vend, mes, prod])
 
   if (!d) return <Cargando />
   const nombre = (id) => d.perfiles.find((p) => p.id === id)?.nombre || '—'
   const vendidas = filtradas.filter((c) => c.estado === 'Vendida')
   const cerradas = filtradas.filter((c) => c.estado !== 'Enviada').length
   const unidadesVendidas = vendidas.reduce((s, c) => s + c.unidades, 0)
+  const esSpot = (c) => c.producto === 'spot'
 
   async function cambiarEstado(c, nuevo) {
     setErr(''); setOk('')
     const { error } = await supabase.from('cotizaciones').update({ estado: nuevo }).eq('id', c.id)
     error ? setErr(error.message) : cargar()
+  }
+  // SPOT todavía no tiene regla de comisión: se marca vendida sin crear ventas en Comisiones
+  async function venderSpot(c) {
+    setErr(''); setOk('')
+    const { error } = await supabase.from('cotizaciones').update({ estado: 'Vendida', fecha_venta: hoyISO() }).eq('id', c.id)
+    if (error) return setErr(error.message)
+    setOk(`Cotización SPOT de ${c.cliente} marcada como vendida. La comisión de SPOT todavía no está definida, así que no se creó la venta en Comisiones.`)
+    cargar()
   }
 
   return (
@@ -58,9 +70,9 @@ export default function ListaCotizaciones() {
 
       <div className="grid kpis">
         <Kpi l="Cotizaciones" v={filtradas.length} s={`${filtradas.filter((c) => c.estado === 'Enviada').length} en seguimiento`} />
-        <Kpi l="Vendidas" v={vendidas.length} s={`${unidadesVendidas} ${unidadesVendidas === 1 ? 'vehículo' : 'vehículos'}`} tono="bien" />
+        <Kpi l="Vendidas" v={vendidas.length} s={`${unidadesVendidas} ${unidadesVendidas === 1 ? 'unidad' : 'unidades'}`} tono="bien" />
         <Kpi l="Tasa de cierre" v={cerradas ? Math.round((vendidas.length / cerradas) * 100) + '%' : '—'} s="Vendidas sobre cerradas (vendidas + perdidas)" />
-        <Kpi l="Mensual vendido" v={bs0(vendidas.reduce((s, c) => s + Number(c.total_mensual), 0))} s="Servicio mensual de lo vendido" />
+        <Kpi l="Mensual vendido" v={bs0(vendidas.filter((c) => !esSpot(c)).reduce((s, c) => s + Number(c.total_mensual), 0))} s="Servicio mensual LOC-AID vendido" />
       </div>
 
       <div className="card">
@@ -75,6 +87,9 @@ export default function ListaCotizaciones() {
               {d.perfiles.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
             </select>
           )}
+          <select value={prod} onChange={(e) => setProd(e.target.value)}>
+            <option value="todos">Todos los productos</option><option value="locaid">Rastreo GPS LOC-AID</option><option value="spot">Monitoreo Satelital SPOT</option>
+          </select>
           <select value={mes} onChange={(e) => setMes(e.target.value)}>
             <option value="todos">Todos los meses</option>
             {ultimosMeses(13).slice(1).map((m) => <option key={m} value={m}>{mesLabel(m)}</option>)}
@@ -83,7 +98,7 @@ export default function ListaCotizaciones() {
         <div className="cb" style={{ paddingBottom: 0 }}><Error msg={err} />{ok && <div className="ok">{ok}</div>}</div>
         <div className="tabla-wrap"><table>
           <thead><tr>
-            <th>Fecha</th><th>Cliente</th>{admin && <th>Vendedor</th>}<th>Plan</th><th className="r">Vehículos</th>
+            <th>Fecha</th><th>Cliente</th>{admin && <th>Vendedor</th>}<th>Producto</th><th className="r">Cant.</th>
             <th className="r">Inicial</th><th className="r">Mensual</th><th>Estado</th><th></th>
           </tr></thead>
           <tbody>
@@ -92,17 +107,17 @@ export default function ListaCotizaciones() {
                 <td>{fdate(c.fecha)}<span className="sub">{c.numero}</span></td>
                 <td><b>{c.cliente}</b><span className="sub">{[c.atencion, c.telefono].filter(Boolean).join(' · ')}</span></td>
                 {admin && <td>{nombre(c.vendedor_id)}</td>}
-                <td>{c.tipo === 'empresa' ? 'Empresa' : 'Personal'}{c.con_roaming > 0 && <span className="sub">{c.con_roaming} con roaming</span>}</td>
+                <td>{esSpot(c) ? 'SPOT Trace' : 'LOC-AID'}<span className="sub">{c.tipo === 'empresa' ? 'Empresa' : 'Personal'}{c.con_roaming > 0 && ` · ${c.con_roaming} con roaming`}</span></td>
                 <td className="r num">{c.unidades}</td>
-                <td className="r num">{bs(c.total_inicial)}</td>
-                <td className="r num">{bs(c.total_mensual)}</td>
+                <td className="r num">{esSpot(c) ? usd(c.total_inicial) : bs(c.total_inicial)}</td>
+                <td className="r num">{esSpot(c) ? <>{usd(c.total_mensual)}<span className="sub">al año</span></> : bs(c.total_mensual)}</td>
                 <td><span className={'chip ' + CHIP[c.estado]}>{c.estado}</span>
                   {c.fecha_venta && <span className="sub">{fdate(c.fecha_venta)}</span>}</td>
                 <td className="r">
                   <div className="acciones-fila">
                     <button className="btn chico" onClick={() => abrirCotizacion(c)}>Abrir</button>
                     {c.estado === 'Enviada' && <>
-                      <button className="btn chico primario" onClick={() => { setOk(''); setVender(c) }}>Vendida</button>
+                      <button className="btn chico primario" onClick={() => { setOk(''); esSpot(c) ? venderSpot(c) : setVender(c) }}>Vendida</button>
                       <button className="btn chico" onClick={() => cambiarEstado(c, 'Perdida')}>Perdida</button>
                     </>}
                     {c.estado === 'Perdida' && <button className="btn chico" onClick={() => cambiarEstado(c, 'Enviada')}>Reabrir</button>}

@@ -1,6 +1,7 @@
 // Tarifario de cotizaciones DISATEL.
 // Los valores vigentes se editan en Cotizaciones → Configuración (se guardan en la base).
 // CONFIG_BASE es el punto de partida y el respaldo si la base no tiene configuración.
+import { SPOT_BASE, normalizarSpot } from './spot'
 
 export const CONFIG_BASE = {
   validezDias: 15,
@@ -42,6 +43,7 @@ export const CONFIG_BASE = {
     { id: 'llave', nombre: 'Llave magnética', precio: 50 },
     { id: 'puerta', nombre: 'Sensor de puerta', precio: 200 },
   ],
+  spot: SPOT_BASE, // Monitoreo satelital SPOT (precios en US$)
 }
 
 export const INCLUYE = [
@@ -81,6 +83,7 @@ export function normalizarConfig(c) {
     accesorios: Array.isArray(c.accesorios)
       ? c.accesorios.filter((a) => a && String(a.nombre || '').trim()).map((a) => ({ id: String(a.id), nombre: String(a.nombre).trim(), precio: num(a.precio, 0) }))
       : b.accesorios,
+    spot: normalizarSpot(c.spot),
   }
 }
 
