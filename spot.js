@@ -19,12 +19,13 @@ export const SPOT = {
   servicio: 'Monitoreo Satelital SPOT',
   lema: 'Rastreo satelital donde no llega la señal de celular',
   intro:
-    'SPOT Trace es un rastreador satelital compacto para proteger vehículos, maquinaria, embarcaciones y bienes de valor. Envía su ubicación por la red de satélites Globalstar, sin necesidad de señal de celular, y avisa por SMS o correo cuando el activo se mueve. La ubicación se ve casi en tiempo real en la plataforma SPOT desde el celular o la computadora.',
+    'SPOT Trace es un rastreador satelital compacto para proteger vehículos, maquinaria, embarcaciones y bienes de valor, y para saber dónde está su gente en el campo. Envía su ubicación por la red de satélites Globalstar, sin necesidad de señal de celular, y avisa por SMS o correo cuando el activo se mueve. La ubicación se ve casi en tiempo real en la plataforma SPOT desde el celular o la computadora.',
   beneficios: [
     'Funciona por satélite: no depende de la cobertura celular ni de un chip.',
     'Se instala en minutos, sin cables, con pilas o con alimentación del vehículo.',
     'Alertas al instante si el activo se mueve sin autorización.',
     'Resistente al agua y al polvo (IP67), para el campo, la obra y el río.',
+    'También rastrea personas: vaqueros y trabajadores lo llevan en el sombrero, el cinturón o la montura.',
   ],
   funciones: [
     { titulo: 'Rastreo satelital', texto: 'Envía su posición GPS cada 5, 10, 30 o 60 minutos mientras se mueve; se ve en Google Maps.' },
@@ -38,7 +39,7 @@ export const SPOT = {
     { foto: 'vehiculo', titulo: 'Vehículos y 4x4', texto: 'Camionetas y vehículos que trabajan en el campo o en rutas sin señal.' },
     { foto: 'bote', titulo: 'Embarcaciones', texto: 'Botes y lanchas en ríos y lagunas, con Modo Dock.' },
     { foto: 'moto', titulo: 'Maquinaria y carga', texto: 'Se fija en tractores, maquinaria de obra, remolques y contenedores.' },
-    { foto: 'camino', titulo: 'Motos y recreación', texto: 'Motos, cuadratrackers y vehículos de recreación.' },
+    { foto: 'vaquero', titulo: 'Personas y vaqueros', texto: 'En el sombrero o la montura: sepa por dónde anda su gente.' },
   ],
   especificaciones: [
     ['Dimensiones', '6,83 × 5,13 × 2,14 cm'],
@@ -50,6 +51,22 @@ export const SPOT = {
     ['Altitud de trabajo', '-100 m a 6.500 m'],
     ['Alimentación', 'Pilas AAA de litio (incluidas), USB 5 V o cable CC 8–22 V opcional'],
   ],
+  casoReal: {
+    eyebrow: 'CASO REAL · RASTREO DE PERSONAS Y VAQUEROS',
+    titulo: 'Sepa por dónde anda su gente en el campo',
+    texto: 'El SPOT Trace también sirve para rastrear personas. En la estancia, el vaquero lo lleva en el sombrero y desde el celular se ve todo su recorrido del día, potrero por potrero, aunque en el campo no haya señal de celular.',
+    fotos: [
+      { foto: 'sombrero', texto: 'El SPOT Trace en el sombrero del vaquero' },
+      { foto: 'recorrido', texto: 'Recorrido del vaquero en la app: cada punto es una posición' },
+      { foto: 'app', texto: 'Posiciones y avisos, desde el celular' },
+    ],
+    puntos: [
+      'Vea el recorrido de cada vaquero o trabajador durante el día.',
+      'Sepa dónde está su gente si se demora o no vuelve a la hora.',
+      'Funciona en todo el campo, sin señal de celular.',
+      'Liviano (88 g) y resistente al agua: va en el sombrero, el cinturón o la montura.',
+    ],
+  },
   incluye: [
     'Equipo SPOT Trace con pilas de litio, cable USB y guía rápida',
     'Activación y configuración del equipo por DISATEL',

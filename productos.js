@@ -11,7 +11,7 @@ export const PRODUCTOS = [
     id: 'spot',
     nombre: 'Monitoreo Satelital SPOT',
     corto: 'SPOT',
-    texto: 'Equipo SPOT Trace con rastreo por satélite, sin señal de celular. Para vehículos, maquinaria y embarcaciones.',
+    texto: 'Equipo SPOT Trace con rastreo por satélite, sin señal de celular. Para vehículos, maquinaria, embarcaciones y personas (vaqueros).',
     precio: 'Dólares · pago anual adelantado',
   },
 ]

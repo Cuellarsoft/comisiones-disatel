@@ -6,13 +6,16 @@ import traceUrl from './spot-trace.png'
 import fotoVehiculo from './spot-vehiculo.jpg'
 import fotoBote from './spot-bote.jpg'
 import fotoMoto from './spot-moto.jpg'
-import fotoCamino from './spot-camino.jpg'
+import fotoVaquero from './spot-vaquero.jpg'
+import fotoSombrero from './spot-real-sombrero.jpg'
+import fotoRecorrido from './spot-real-recorrido.jpg'
+import fotoApp from './spot-real-app.jpg'
 import { GARANTIA, QUIENES_SOMOS } from './propuestaTextos'
 import { SPOT, usd } from './spot'
 import { bsPdf } from './cotizacionPdf'
 import { fdate } from './lib'
 
-const FOTOS = { vehiculo: fotoVehiculo, bote: fotoBote, moto: fotoMoto, camino: fotoCamino }
+const FOTOS = { vehiculo: fotoVehiculo, bote: fotoBote, moto: fotoMoto, vaquero: fotoVaquero, sombrero: fotoSombrero, recorrido: fotoRecorrido, app: fotoApp }
 const hex = (h) => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255)
 const C = {
   rojo: hex('#E31E24'), tinta: hex('#1F2326'), grafito: hex('#444A4F'), gris: hex('#6B7176'),
@@ -187,7 +190,34 @@ export async function generarPdfSpot(d) {
     })
     y = fin + 9
   }
+  pie()
 
+  // ===== Caso real: rastreo de personas y vaqueros
+  const CR = SPOT.casoReal
+  cabecera(CR.eyebrow, CR.titulo)
+  y = parrafo(CR.texto, M, y, ANCHO, { size: 10.5 }) + 18
+  const imgs = []
+  for (const f of CR.fotos) imgs.push(await pdf.embedJpg(await bytesDe(FOTOS[f.foto])))
+  const gapF = 12, altoF = (ANCHO - gapF * (imgs.length - 1)) / imgs.reduce((s, im) => s + im.width / im.height, 0)
+  let xF = M, finF = y
+  imgs.forEach((im, i) => {
+    const wF = altoF * im.width / im.height
+    imagen(im, xF, y, wF, altoF)
+    finF = Math.max(finF, parrafo(CR.fotos[i].texto, xF, y + altoF + 8, wF, { size: 8.5, color: C.gris, alto: 1.3 }))
+    xF += wF + gapF
+  })
+  y = finF + 20
+  const altoP = CR.puntos.reduce((s, p) => s + lineas(p, reg, 10, ANCHO - 54).length * 14 + 6, 0) + 40
+  espacio(altoP)
+  rect(M, y, ANCHO, altoP, C.suave)
+  rect(M, y, 3, altoP, C.rojo)
+  txt('PARA SU GENTE EN EL CAMPO', M + 20, y + 16, { size: 9, font: bold, color: C.rojo })
+  let yP = y + 34
+  for (const p of CR.puntos) {
+    rect(M + 20, yP + 4, 6, 6, C.rojo)
+    yP = parrafo(p, M + 34, yP, ANCHO - 54, { size: 10, color: C.tinta, alto: 1.4 }) + 6
+  }
+  y += altoP
   pie()
 
   // ===== Cotización
