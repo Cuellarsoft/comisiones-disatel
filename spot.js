@@ -9,6 +9,7 @@ export const SPOT_BASE = {
   condiciones: [
     'El equipo SPOT Trace se vende al cliente, queda de su propiedad y se paga al inicio del contrato.',
     'El servicio de monitoreo satelital es anual y se paga por adelantado.',
+    'El equipo usa pilas especiales AAA de litio que se deben cambiar periódicamente; su duración y el mantenimiento dependen del uso.',
     'Los precios están en dólares estadounidenses; se pueden pagar en bolivianos al tipo de cambio oficial del BCB del día de pago.',
     'Los montos en bolivianos de esta cotización usan el tipo de cambio oficial del BCB a la fecha de la cotización.',
   ],
@@ -49,7 +50,7 @@ export const SPOT = {
     ['Resistencia', 'IP67 (sumergible 1 m por 30 min), MIL-STD-810F'],
     ['Temperatura de trabajo', '-30 °C a 60 °C'],
     ['Altitud de trabajo', '-100 m a 6.500 m'],
-    ['Alimentación', 'Pilas AAA de litio (incluidas), USB 5 V o cable CC 8–22 V opcional'],
+    ['Alimentación', 'Pilas especiales AAA de litio (incluidas), USB 5 V o cable CC 8–22 V opcional'],
   ],
   casoReal: {
     eyebrow: 'CASO REAL · RASTREO DE PERSONAS Y VAQUEROS',
@@ -66,6 +67,15 @@ export const SPOT = {
       'Funciona en todo el campo, sin señal de celular.',
       'Liviano (88 g) y resistente al agua: va en el sombrero, el cinturón o la montura.',
     ],
+  },
+  pilas: {
+    titulo: 'Pilas y mantenimiento',
+    texto: 'El SPOT Trace funciona con pilas especiales AAA de litio, que hay que cambiar periódicamente. El mantenimiento y el cambio de pilas dependen del uso: cuanto más tiempo se mueve el equipo, más posiciones envía y antes se gastan.',
+    duracion: [
+      ['Se mueve 8 horas al día', 'aprox. 1 mes'],
+      ['Se mueve 1 hora al día', 'aprox. 5 meses'],
+    ],
+    nota: 'Duraciones aproximadas; varían con el intervalo de rastreo y la temperatura.',
   },
   incluye: [
     'Equipo SPOT Trace con pilas de litio, cable USB y guía rápida',

@@ -297,7 +297,7 @@ export default function Cotizaciones() {
                   <img src={traceFoto} alt="Equipo SPOT Trace" />
                   <div>
                     <b>{SPOT.nombre}</b>
-                    <span>{SPOT.lema}. Equipo {usd(cfg.spot.equipoUsd)} (venta) · servicio {usd(cfg.spot.servicioAnualUsd)} al año por equipo, pago adelantado.</span>
+                    <span>{SPOT.lema}. Equipo {usd(cfg.spot.equipoUsd)} (venta) · servicio {usd(cfg.spot.servicioAnualUsd)} al año por equipo, pago adelantado. Usa pilas especiales: duran ~1 mes con 8 h de movimiento al día y ~5 meses con 1 h al día.</span>
                   </div>
                 </div>
                 <Campo label="Tipo de cliente" full>

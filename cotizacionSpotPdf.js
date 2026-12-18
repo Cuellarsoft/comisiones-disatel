@@ -316,6 +316,26 @@ export async function generarPdfSpot(d) {
   }
   y += 16
 
+  // Pilas y mantenimiento
+  const PI = SPOT.pilas
+  const tPi = lineas(PI.texto, reg, 9.5, ANCHO - 40)
+  const altoPi = 30 + tPi.length * 13.5 + 10 + PI.duracion.length * 22 + 22
+  espacio(altoPi + 10)
+  rect(M, y, ANCHO, altoPi, C.suave)
+  rect(M, y, 3, altoPi, C.rojo)
+  txt(PI.titulo.toUpperCase(), M + 20, y + 12, { size: 9, font: bold, color: C.rojo })
+  let yPi = y + 30
+  tPi.forEach((l) => { txt(l, M + 20, yPi, { size: 9.5, color: C.grafito }); yPi += 13.5 })
+  yPi += 6
+  for (const [uso, dura] of PI.duracion) {
+    rect(M + 20, yPi, ANCHO - 40, 19, C.blanco)
+    txt(uso, M + 30, yPi + 5, { size: 9.5 })
+    txt(dura, W - M - 30, yPi + 5, { size: 9.5, font: bold, align: 'right' })
+    yPi += 22
+  }
+  txt(PI.nota, M + 20, yPi + 2, { size: 8, color: C.gris })
+  y += altoPi + 16
+
   // Incluye y condiciones
   const listaAlto = (items, w) => items.reduce((s, it) => s + lineas(it, reg, 9, w - 10).length * 12 + 3, 0)
   const wL = ANCHO * 0.46, xR = M + ANCHO * 0.52, wR = ANCHO * 0.48
