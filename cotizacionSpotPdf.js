@@ -245,12 +245,21 @@ export async function generarPdfSpot(d) {
   y = Math.max(yi, yd) + 8
   y = parrafo('Le presentamos nuestra propuesta de monitoreo satelital con el equipo SPOT Trace, para ubicar y proteger sus activos aun donde no hay señal de celular.', M, y, ANCHO, { size: 10, alto: 1.4 }) + 10
 
+  // Tipo de cambio oficial del BCB a la fecha de la cotización, bien visible
+  rect(M, y, ANCHO, 46, C.suave, C.linea)
+  rect(M, y, 3, 46, C.rojo)
+  txt('TIPO DE CAMBIO OFICIAL · BANCO CENTRAL DE BOLIVIA', M + 14, y + 9, { size: 8, font: bold, color: C.rojo })
+  txt(`US$ 1 = Bs ${tc2(d.cot.tc)}`, M + 14, y + 22, { size: 14, font: bold })
+  txt(d.tcManual ? `Al ${fdate(d.fecha)}, fecha de esta cotización` : `Vigente el ${d.vigenciaTc} · fecha de esta cotización: ${fdate(d.fecha)}`,
+    W - M - 14, y + 26, { size: 8.5, color: C.grafito, align: 'right' })
+  y += 46 + 14
+
   const cols = [
     { t: 'Concepto', x: M + 10, a: 'left' },
     { t: 'Cant.', x: M + ANCHO * 0.46, a: 'right' },
     { t: 'Precio unit.', x: M + ANCHO * 0.62, a: 'right' },
     { t: 'Total US$', x: M + ANCHO * 0.8, a: 'right' },
-    { t: 'Total Bs', x: W - M - 10, a: 'right' },
+    { t: `Total Bs (TC ${tc2(d.cot.tc)})`, x: W - M - 10, a: 'right' },
   ]
   const tabla = (fila, etiqueta) => {
     const F = 18
@@ -293,7 +302,7 @@ export async function generarPdfSpot(d) {
     parrafo(k.s, x + 12, y + 56, bw - 20, { size: 7.5, color: C.gris, alto: 1.2 })
   })
   y += 70 + 10
-  y = parrafo(`Tipo de cambio oficial del Banco Central de Bolivia: Bs ${tc2(d.cot.tc)} por US$${d.vigenciaTc ? ' (vigencia ' + d.vigenciaTc + ')' : ''}. Los montos en bolivianos se recalculan con el tipo de cambio del día de pago.`, M, y, ANCHO, { size: 8.5, color: C.gris, alto: 1.35 }) + 14
+  y = parrafo(`Montos en bolivianos calculados con el tipo de cambio oficial del BCB al ${fdate(d.fecha)} (Bs ${tc2(d.cot.tc)} por US$). Si el pago se hace en bolivianos, se usa el tipo de cambio oficial del BCB del día de pago.`, M, y, ANCHO, { size: 8.5, color: C.gris, alto: 1.35 }) + 14
 
   // Especificaciones
   titulo('Especificaciones del SPOT Trace')

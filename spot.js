@@ -10,7 +10,7 @@ export const SPOT_BASE = {
     'El equipo SPOT Trace se vende al cliente, queda de su propiedad y se paga al inicio del contrato.',
     'El servicio de monitoreo satelital es anual y se paga por adelantado.',
     'Los precios están en dólares estadounidenses; se pueden pagar en bolivianos al tipo de cambio oficial del BCB del día de pago.',
-    'Los montos en bolivianos de esta cotización son referenciales, calculados con el tipo de cambio indicado.',
+    'Los montos en bolivianos de esta cotización usan el tipo de cambio oficial del BCB a la fecha de la cotización.',
   ],
 }
 

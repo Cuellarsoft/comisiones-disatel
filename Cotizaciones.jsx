@@ -69,7 +69,8 @@ export default function Cotizaciones() {
       if (!vivo) return
       if (error || !data?.valor) { setTcInfo({ error: true }); return }
       setTcInfo(data)
-      setF((s) => (s.tc === '' || s.tc == null ? { ...s, tc: data.valor } : s))
+      // Siempre el oficial del BCB del día en que se hace la cotización
+      setF((s) => ({ ...s, tc: data.valor, tcVigencia: data.vigencia || '' }))
     })
     return () => { vivo = false }
   }, [esSpot, soloLectura])
@@ -84,7 +85,7 @@ export default function Cotizaciones() {
 
   const datos = () => ({
     cot, numero, fecha, validoHasta: masDias(fecha, cfg.validezDias),
-    vigenciaTc: tcInfo?.valor && Number(f.tc) === tcInfo.valor ? tcInfo.vigencia : '',
+    vigenciaTc: f.tcVigencia || '', tcManual: !f.tcVigencia,
     cliente: f.cliente.trim() || '[Nombre del cliente]', atencion: f.atencion.trim(), notas: f.notas, presentacion: f.presentacion,
     vendedor: { nombre: perfil.nombre, telefono: miTel.trim(), email: perfil.email },
   })
@@ -310,8 +311,8 @@ export default function Cotizaciones() {
                   <input type="number" min="1" value={f.unidades} onChange={set('unidades')} />
                 </Campo>
                 <Campo label="Tipo de cambio (Bs por US$) *"
-                  ayuda={tcInfo?.valor ? `Oficial BCB: Bs ${String(tcInfo.valor).replace('.', ',')} · ${tcInfo.vigencia}` : tcInfo?.error ? 'No se pudo leer el BCB: escríbelo a mano' : soloLectura ? 'El de la fecha de la cotización' : 'Leyendo el tipo de cambio del BCB…'}>
-                  <input type="number" min="0" step="0.01" value={f.tc} onChange={set('tc')} />
+                  ayuda={tcInfo?.valor ? `Oficial del BCB, vigencia ${tcInfo.vigencia}` : tcInfo?.error ? 'No se pudo leer el BCB: escribe el oficial del día' : soloLectura ? `El del día de la cotización${f.tcVigencia ? ' (' + f.tcVigencia + ')' : ''}` : 'Leyendo el tipo de cambio del BCB…'}>
+                  <input type="number" min="0" step="0.01" value={f.tc} onChange={set('tc')} readOnly={!!tcInfo?.valor} title={tcInfo?.valor ? 'Tipo de cambio oficial del BCB del día' : ''} />
                 </Campo>
               </> : <>
                 <h3>Servicio</h3>
